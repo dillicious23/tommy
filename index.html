@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PA Memory Practice</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        .prompter-scroll::-webkit-scrollbar { width: 8px; }
+        .prompter-scroll::-webkit-scrollbar-track { background: #f8fafc; border-radius: 4px; }
+        .prompter-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .prompter-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+        .cursor-blink { animation: blink 1s step-end infinite; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800 font-sans selection:bg-blue-200">
+
+    <div id="supportWarning" class="hidden bg-red-100 border-l-4 border-red-500 text-red-700 p-4 mx-auto max-w-3xl mt-4 rounded shadow-sm">
+        <div class="flex items-center">
+            <i data-lucide="alert-triangle" class="w-5 h-5 mr-2"></i>
+            <p class="font-bold">Browser Not Supported</p>
+        </div>
+        <p class="mt-1 text-sm">Your browser doesn't support the Web Speech API. Please use Google Chrome or Microsoft Edge.</p>
+    </div>
+
+    <main class="max-w-3xl mx-auto p-4 md:p-8 flex flex-col min-h-[90vh]">
+        
+        <header class="mb-6 text-center flex flex-col items-center justify-center gap-2">
+            <div class="inline-flex items-center justify-center p-3 bg-blue-100 rounded-full mb-1">
+                <i data-lucide="brain-circuit" class="text-blue-600 w-8 h-8"></i>
+            </div>
+            <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight">PA Memory Mode</h1>
+            <p class="text-slate-500 text-sm">Recite your announcements entirely from memory.</p>
+        </header>
+
+        <!-- SETUP VIEW -->
+        <div id="setupView" class="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-200 transition-all flex-1">
+            
+            <div class="mb-6 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <label class="block text-sm font-semibold text-slate-700 mb-2">Your Saved Scripts</label>
+                <div class="flex gap-2">
+                    <div class="relative flex-1">
+                        <select id="scriptSelector" class="w-full p-3 appearance-none border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-700 pr-10 font-medium">
+                            <!-- Options populated via JS -->
+                        </select>
+                        <i data-lucide="chevron-down" class="absolute right-3 top-3.5 w-5 h-5 text-slate-400 pointer-events-none"></i>
+                    </div>
+                    <button id="deleteBtn" class="hidden bg-white border border-slate-300 text-red-600 hover:bg-red-50 hover:border-red-200 p-3 rounded-xl transition-colors shadow-sm" title="Delete Script">
+                        <i data-lucide="trash-2" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label for="scriptNameInput" class="block text-sm font-semibold text-slate-700 mb-1">Script Title</label>
+                    <input type="text" id="scriptNameInput" placeholder="e.g., Boarding Announcement" class="w-full p-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-800 font-medium bg-slate-50">
+                </div>
+                
+                <div>
+                    <label for="scriptInput" class="block text-sm font-semibold text-slate-700 mb-1">Script Content</label>
+                    <textarea id="scriptInput" rows="5" class="w-full p-4 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all resize-none text-slate-700 leading-relaxed placeholder-slate-400" placeholder="Ladies and gentlemen, welcome onboard..."></textarea>
+                </div>
+
+                <div class="flex items-center justify-between mt-2 border-b border-slate-100 pb-6">
+                    <span id="saveStatus" class="text-sm text-green-600 font-medium opacity-0 transition-opacity">Saved successfully!</span>
+                    <button id="saveBtn" class="bg-slate-100 border border-slate-300 hover:bg-slate-200 text-slate-700 font-semibold py-2 px-6 rounded-xl transition-colors flex items-center gap-2">
+                        <i data-lucide="save" class="w-4 h-4 text-slate-500"></i> Save Script
+                    </button>
+                </div>
+            </div>
+            
+            <button id="startBtn" class="mt-6 w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-4 rounded-xl transition-colors flex items-center justify-center gap-2 shadow-md text-lg">
+                <i data-lucide="mic" class="w-6 h-6"></i>
+                Start Memory Practice
+            </button>
+        </div>
+
+        <!-- PRACTICE VIEW -->
+        <div id="practiceView" class="hidden flex flex-col gap-4 flex-1">
+            
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between overflow-x-auto gap-4">
+                <button id="stopBtn" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2 px-4 rounded-lg transition-colors flex items-center gap-2 text-sm shrink-0">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                    Back
+                </button>
+                
+                <div class="flex items-center gap-2 shrink-0">
+                    <button id="hintBtn" class="text-amber-600 hover:text-amber-700 hover:bg-amber-50 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-1 border border-transparent hover:border-amber-200">
+                        <i data-lucide="eye" class="w-4 h-4"></i> Peek
+                    </button>
+                    <button id="skipBtn" class="text-slate-500 hover:text-slate-700 hover:bg-slate-100 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-1 border border-transparent hover:border-slate-200">
+                        <i data-lucide="skip-forward" class="w-4 h-4"></i> Skip
+                    </button>
+                    <div class="flex items-center gap-2 bg-blue-50 px-3 py-1.5 rounded-full border border-blue-100 ml-2">
+                        <span id="progressText" class="text-sm font-bold text-blue-700">0%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Teleprompter Container -->
+            <div class="bg-white p-6 md:p-8 rounded-2xl shadow-lg border border-slate-200 flex-1 flex flex-col relative min-h-[400px]">
+                
+                <div id="listeningIndicator" class="hidden absolute top-4 right-4 items-center gap-2 bg-red-50 px-3 py-1.5 rounded-full border border-red-100">
+                    <div class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></div>
+                    <span class="text-xs font-bold text-red-600 uppercase tracking-wider">Listening</span>
+                </div>
+
+                <!-- Prompter Text Area -->
+                <div id="prompter" class="flex-1 overflow-y-auto prompter-scroll text-2xl md:text-3xl lg:text-4xl leading-relaxed font-medium mt-8 pb-4 text-slate-800">
+                    <span id="renderedCorrect"></span>
+                    <span id="renderedErrors" class="text-red-500 bg-red-50 px-2 py-0.5 rounded mx-1 hidden font-bold"></span>
+                    <span id="cursor" class="inline-block w-3 h-8 md:h-10 bg-blue-500 align-middle cursor-blink rounded-sm ml-1"></span>
+                </div>
+                
+                <!-- Live Debug Feed Area -->
+                <div class="mt-4 border-t border-slate-100 pt-3">
+                    <div class="flex items-center gap-1 text-slate-400 mb-1">
+                        <i data-lucide="activity" class="w-3 h-3"></i>
+                        <span class="text-[10px] font-bold uppercase tracking-wider">Live STT Feed</span>
+                    </div>
+                    <p id="debugTranscript" class="text-sm text-slate-500 italic h-6 truncate bg-slate-50 px-2 py-1 rounded border border-slate-100">Awaiting speech...</p>
+                </div>
+
+                <!-- Success Overlay -->
+                <div id="successOverlay" class="hidden absolute inset-0 bg-white/95 backdrop-blur-sm flex flex-col items-center justify-center rounded-2xl z-10">
+                    <div class="bg-green-100 p-4 rounded-full mb-4">
+                        <i data-lucide="check-check" class="w-12 h-12 text-green-600"></i>
+                    </div>
+                    <h2 class="text-3xl font-bold text-slate-900 mb-2">Perfectly Executed!</h2>
+                    <p class="text-slate-600 mb-6 text-center px-4">You successfully recited the PA from memory.</p>
+                    <button id="resetBtn" class="bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 px-8 rounded-xl transition-colors shadow-lg shadow-slate-900/20">
+                        Practice Again
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        lucide.createIcons();
+
+        // --- Local Storage Management ---
+        const STORAGE_KEY = 'pa_practice_scripts_v3';
+        const defaultScripts = [
+            { id: 'default-1', name: 'Welcome Onboard', content: 'Ladies and gentlemen, welcome onboard. Please ensure your seatbelt is securely fastened, your seat back and folding trays are in their full upright position.' },
+            { id: 'default-2', name: 'Prepare for Departure', content: 'Flight attendants, prepare doors for departure and cross-check.' }
+        ];
+
+        let savedScripts = JSON.parse(localStorage.getItem(STORAGE_KEY)) || defaultScripts;
+        let currentScriptId = savedScripts.length > 0 ? savedScripts[0].id : 'new';
+
+        // DOM Elements
+        const setupView = document.getElementById('setupView');
+        const practiceView = document.getElementById('practiceView');
+        const scriptSelector = document.getElementById('scriptSelector');
+        const scriptNameInput = document.getElementById('scriptNameInput');
+        const scriptInput = document.getElementById('scriptInput');
+        
+        const saveBtn = document.getElementById('saveBtn');
+        const deleteBtn = document.getElementById('deleteBtn');
+        const saveStatus = document.getElementById('saveStatus');
+        
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const hintBtn = document.getElementById('hintBtn');
+        const skipBtn = document.getElementById('skipBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        
+        const renderedCorrect = document.getElementById('renderedCorrect');
+        const renderedErrors = document.getElementById('renderedErrors');
+        const prompterBox = document.getElementById('prompter');
+        const progressText = document.getElementById('progressText');
+        const listeningIndicator = document.getElementById('listeningIndicator');
+        const successOverlay = document.getElementById('successOverlay');
+        const supportWarning = document.getElementById('supportWarning');
+        const debugTranscript = document.getElementById('debugTranscript');
+
+        // State variables
+        let targetWordsOriginal = [];
+        let targetWordsCleaned = [];
+        
+        // Rock-solid Speech State (Immune to duplicates)
+        let previousSessionsText = '';
+        let currentSessionFinal = '';
+        let currentSessionInterim = '';
+        
+        let recognition = null;
+        let isRecording = false;
+        let currentTargetIndex = 0;
+
+        // --- Initialization & Storage ---
+        function initStorageUI() {
+            renderDropdown();
+            loadScriptIntoEditor(currentScriptId);
+        }
+
+        function renderDropdown() {
+            scriptSelector.innerHTML = '<option value="new" class="font-bold text-blue-600">+ Create New Script</option>';
+            savedScripts.forEach(script => {
+                const option = document.createElement('option');
+                option.value = script.id;
+                option.textContent = script.name;
+                scriptSelector.appendChild(option);
+            });
+            scriptSelector.value = currentScriptId;
+            deleteBtn.style.display = currentScriptId === 'new' ? 'none' : 'block';
+        }
+
+        function loadScriptIntoEditor(id) {
+            currentScriptId = id;
+            scriptSelector.value = id;
+            if (id === 'new') {
+                scriptNameInput.value = '';
+                scriptInput.value = '';
+                deleteBtn.style.display = 'none';
+            } else {
+                const script = savedScripts.find(s => s.id === id);
+                if (script) {
+                    scriptNameInput.value = script.name;
+                    scriptInput.value = script.content;
+                    deleteBtn.style.display = 'block';
+                }
+            }
+        }
+
+        scriptSelector.addEventListener('change', (e) => loadScriptIntoEditor(e.target.value));
+
+        // Centralized Save Function
+        function saveCurrentScript() {
+            const name = scriptNameInput.value.trim() || 'Untitled Script';
+            const content = scriptInput.value.trim();
+            if (!content) return false; // Don't save empty scripts
+
+            if (currentScriptId === 'new') {
+                const newId = 'script_' + Date.now();
+                savedScripts.push({ id: newId, name, content });
+                currentScriptId = newId;
+            } else {
+                const index = savedScripts.findIndex(s => s.id === currentScriptId);
+                if (index > -1) {
+                    savedScripts[index].name = name;
+                    savedScripts[index].content = content;
+                }
+            }
+            
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(savedScripts));
+            renderDropdown();
+            return true;
+        }
+
+        saveBtn.addEventListener('click', () => {
+            if (saveCurrentScript()) {
+                saveStatus.style.opacity = '1';
+                setTimeout(() => { saveStatus.style.opacity = '0'; }, 2000);
+            } else {
+                alert("Please enter some script content before saving.");
+            }
+        });
+
+        deleteBtn.addEventListener('click', () => {
+            if (confirm("Are you sure you want to delete this script?")) {
+                savedScripts = savedScripts.filter(s => s.id !== currentScriptId);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(savedScripts));
+                currentScriptId = savedScripts.length > 0 ? savedScripts[0].id : 'new';
+                renderDropdown();
+                loadScriptIntoEditor(currentScriptId);
+            }
+        });
+
+        // --- Speech Recognition Setup ---
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRecognition) {
+            supportWarning.classList.remove('hidden');
+            startBtn.disabled = true;
+            startBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        } else {
+            recognition = new SpeechRecognition();
+            recognition.continuous = true;
+            recognition.interimResults = true;
+            recognition.lang = 'en-US';
+            recognition.onresult = handleSpeechResult;
+            recognition.onerror = handleSpeechError;
+            recognition.onend = handleSpeechEnd;
+        }
+
+        function cleanWord(word) {
+            return word.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?"']/g, "").trim();
+        }
+
+        function switchView(toPractice) {
+            if (toPractice) {
+                setupView.classList.add('hidden');
+                practiceView.classList.remove('hidden');
+                practiceView.classList.add('flex');
+            } else {
+                practiceView.classList.add('hidden');
+                practiceView.classList.remove('flex');
+                setupView.classList.remove('hidden');
+                successOverlay.classList.add('hidden');
+            }
+        }
+
+        // --- Practice Mode Controls ---
+        startBtn.addEventListener('click', () => {
+            const rawText = scriptInput.value.trim();
+            if (!rawText) {
+                alert("Please enter a script or select one before starting.");
+                return;
+            }
+
+            // AUTO-SAVE to prevent lost data if they just typed and hit start
+            saveCurrentScript();
+
+            targetWordsOriginal = rawText.split(/\s+/);
+            targetWordsCleaned = targetWordsOriginal.map(cleanWord);
+            
+            // Reset state
+            previousSessionsText = '';
+            currentSessionFinal = '';
+            currentSessionInterim = '';
+            currentTargetIndex = 0;
+            
+            renderedCorrect.textContent = '';
+            renderedErrors.textContent = '';
+            renderedErrors.classList.add('hidden');
+            progressText.textContent = '0%';
+            debugTranscript.textContent = "Awaiting speech...";
+            
+            switchView(true);
+
+            try {
+                recognition.start();
+                isRecording = true;
+                listeningIndicator.style.display = 'flex';
+            } catch (error) {
+                console.error("Speech recognition error:", error);
+            }
+        });
+
+        stopBtn.addEventListener('click', stopAndReset);
+        resetBtn.addEventListener('click', stopAndReset);
+
+        hintBtn.addEventListener('click', () => {
+            if (currentTargetIndex < targetWordsOriginal.length) {
+                renderedErrors.textContent = `Hint: ${targetWordsOriginal[currentTargetIndex]}`;
+                renderedErrors.classList.remove('hidden', 'text-red-500', 'bg-red-50');
+                renderedErrors.classList.add('text-amber-600', 'bg-amber-100');
+                
+                setTimeout(() => {
+                    // Force re-evaluation to restore default red state if error persists
+                    renderedErrors.classList.add('hidden', 'text-red-500', 'bg-red-50');
+                    renderedErrors.classList.remove('text-amber-600', 'bg-amber-100');
+                    let fullSpeech = previousSessionsText + ' ' + currentSessionFinal + ' ' + currentSessionInterim;
+                    evaluateSpeech(fullSpeech);
+                }, 2000);
+            }
+        });
+
+        skipBtn.addEventListener('click', () => {
+            if (currentTargetIndex < targetWordsOriginal.length) {
+                // Forcibly inject the missing word into history so the matching algorithm advances
+                previousSessionsText += ' ' + targetWordsCleaned[currentTargetIndex];
+                let fullSpeech = previousSessionsText + ' ' + currentSessionFinal + ' ' + currentSessionInterim;
+                evaluateSpeech(fullSpeech);
+            }
+        });
+
+        function stopAndReset() {
+            isRecording = false;
+            if (recognition) recognition.stop();
+            listeningIndicator.style.display = 'none';
+            switchView(false);
+        }
+
+        // --- Core Speech Logic ---
+        function handleSpeechResult(event) {
+            currentSessionFinal = '';
+            currentSessionInterim = '';
+
+            // We loop through from 0 to rebuild the current session string.
+            // This natively prevents the duplicate glitch seen in your screenshot.
+            for (let i = 0; i < event.results.length; ++i) {
+                if (event.results[i].isFinal) {
+                    currentSessionFinal += event.results[i][0].transcript + ' ';
+                } else {
+                    currentSessionInterim += event.results[i][0].transcript + ' ';
+                }
+            }
+
+            const fullSpeech = (previousSessionsText + ' ' + currentSessionFinal + ' ' + currentSessionInterim).trim();
+            
+            // Update the live feed UI (show last ~60 chars)
+            let displaySpeech = fullSpeech.length > 60 ? "..." + fullSpeech.slice(-60) : fullSpeech;
+            debugTranscript.textContent = displaySpeech || "Awaiting speech...";
+
+            evaluateSpeech(fullSpeech);
+        }
+
+        function evaluateSpeech(fullSpeech) {
+            if (!fullSpeech) return;
+
+            const spokenTokens = fullSpeech.split(/\s+/).map(cleanWord).filter(Boolean);
+            const rawTokens = fullSpeech.split(/\s+/).filter(Boolean);
+
+            let tIdx = 0;
+            let searchStart = 0;
+
+            // Greedy Sliding Window Match
+            // Matches words sequentially and ignores all filler/garbage words in between
+            while (tIdx < targetWordsCleaned.length) {
+                let foundTarget = false;
+                for (let i = searchStart; i < spokenTokens.length; i++) {
+                    if (spokenTokens[i] === targetWordsCleaned[tIdx]) {
+                        tIdx++;
+                        searchStart = i + 1; // Move search window forward
+                        foundTarget = true;
+                        break;
+                    }
+                }
+                if (!foundTarget) {
+                    break; // Could not find the next target word in remaining speech
+                }
+            }
+
+            currentTargetIndex = tIdx;
+
+            // Render correct text
+            renderedCorrect.textContent = targetWordsOriginal.slice(0, tIdx).join(' ') + (tIdx > 0 ? ' ' : '');
+
+            // THE ONE-WORD FIX:
+            // If there are words spoken AFTER the last successfully matched word, 
+            // display ONLY the very first wrong word they said in red.
+            if (searchStart < spokenTokens.length) {
+                renderedErrors.textContent = rawTokens[searchStart];
+                renderedErrors.classList.remove('hidden');
+            } else {
+                renderedErrors.textContent = '';
+                renderedErrors.classList.add('hidden');
+            }
+
+            // Auto-scroll
+            prompterBox.scrollTop = prompterBox.scrollHeight;
+
+            // Progress Bar Math
+            const percentage = Math.round((tIdx / targetWordsCleaned.length) * 100);
+            progressText.textContent = `${percentage}%`;
+
+            // Check for completion
+            if (tIdx >= targetWordsCleaned.length && targetWordsCleaned.length > 0) {
+                isRecording = false;
+                recognition.stop();
+                listeningIndicator.style.display = 'none';
+                successOverlay.classList.remove('hidden');
+            }
+        }
+
+        function handleSpeechError(event) {
+            if (event.error === 'no-speech') return; // Ignore silent pauses
+            console.error('Speech recognition error:', event.error);
+        }
+
+        function handleSpeechEnd() {
+            if (isRecording) {
+                // When microphone cuts out (silence pause), lock in the final text 
+                // and clear current session before restarting the mic.
+                previousSessionsText += ' ' + currentSessionFinal;
+                currentSessionFinal = '';
+                currentSessionInterim = '';
+                try {
+                    recognition.start();
+                } catch (e) {}
+            }
+        }
+
+        // Boot Application
+        initStorageUI();
+    </script>
+</body>
+</html>
+
+
