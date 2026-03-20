@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>PA Memory Practice</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -10,13 +10,19 @@
         .prompter-scroll::-webkit-scrollbar { width: 8px; }
         .prompter-scroll::-webkit-scrollbar-track { background: #f8fafc; border-radius: 4px; }
         .prompter-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
-        .prompter-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
         
         @keyframes blink {
             0%, 100% { opacity: 1; }
             50% { opacity: 0; }
         }
         .cursor-blink { animation: blink 1s step-end infinite; }
+        
+        /* Cursor States */
+        .cursor-normal { background-color: #3b82f6; box-shadow: 0 0 0px transparent; transition: all 0.2s; }
+        .cursor-error { background-color: #ef4444; box-shadow: 0 0 8px rgba(239, 68, 68, 0.6); transition: all 0.2s; }
+
+        /* Prevent double-tap zoom on iOS buttons */
+        button { touch-action: manipulation; }
     </style>
 </head>
 <body class="bg-slate-50 min-h-screen text-slate-800 font-sans selection:bg-blue-200">
@@ -26,7 +32,7 @@
             <i data-lucide="alert-triangle" class="w-5 h-5 mr-2"></i>
             <p class="font-bold">Browser Not Supported</p>
         </div>
-        <p class="mt-1 text-sm">Your browser doesn't support the Web Speech API. Please use Google Chrome or Microsoft Edge.</p>
+        <p class="mt-1 text-sm">Your browser doesn't support the Web Speech API. Please use Safari on iOS, or Chrome/Edge on Desktop.</p>
     </div>
 
     <main class="max-w-3xl mx-auto p-4 md:p-8 flex flex-col min-h-[90vh]">
@@ -65,7 +71,7 @@
                 
                 <div>
                     <label for="scriptInput" class="block text-sm font-semibold text-slate-700 mb-1">Script Content</label>
-                    <textarea id="scriptInput" rows="5" class="w-full p-4 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all resize-none text-slate-700 leading-relaxed placeholder-slate-400" placeholder="Ladies and gentlemen, welcome onboard..."></textarea>
+                    <textarea id="scriptInput" rows="5" class="w-full p-4 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all resize-none text-slate-700 leading-relaxed placeholder-slate-400" placeholder="Ladies and gentlemen, we'd like to welcome you onboard..."></textarea>
                 </div>
 
                 <div class="flex items-center justify-between mt-2 border-b border-slate-100 pb-6">
@@ -83,12 +89,12 @@
         </div>
 
         <!-- PRACTICE VIEW -->
-        <div id="practiceView" class="hidden flex flex-col gap-4 flex-1">
+        <div id="practiceView" class="hidden flex flex-col gap-4 flex-1 relative">
             
-            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between overflow-x-auto gap-4">
-                <button id="stopBtn" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2 px-4 rounded-lg transition-colors flex items-center gap-2 text-sm shrink-0">
+            <div class="bg-white p-3 md:p-4 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between overflow-x-auto gap-4">
+                <button id="stopBtn" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2 px-3 md:px-4 rounded-lg transition-colors flex items-center gap-2 text-sm shrink-0">
                     <i data-lucide="arrow-left" class="w-4 h-4"></i>
-                    Back
+                    <span class="hidden md:inline">Back</span>
                 </button>
                 
                 <div class="flex items-center gap-2 shrink-0">
@@ -98,32 +104,43 @@
                     <button id="skipBtn" class="text-slate-500 hover:text-slate-700 hover:bg-slate-100 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-1 border border-transparent hover:border-slate-200">
                         <i data-lucide="skip-forward" class="w-4 h-4"></i> Skip
                     </button>
-                    <div class="flex items-center gap-2 bg-blue-50 px-3 py-1.5 rounded-full border border-blue-100 ml-2">
+                    <div class="flex items-center gap-2 bg-blue-50 px-3 py-1.5 rounded-full border border-blue-100 ml-1 md:ml-2">
                         <span id="progressText" class="text-sm font-bold text-blue-700">0%</span>
                     </div>
                 </div>
             </div>
 
             <!-- Teleprompter Container -->
-            <div class="bg-white p-6 md:p-8 rounded-2xl shadow-lg border border-slate-200 flex-1 flex flex-col relative min-h-[400px]">
+            <div class="bg-white p-6 md:p-8 rounded-2xl shadow-lg border border-slate-200 flex-1 flex flex-col relative min-h-[450px]">
                 
-                <div id="listeningIndicator" class="hidden absolute top-4 right-4 items-center gap-2 bg-red-50 px-3 py-1.5 rounded-full border border-red-100">
-                    <div class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></div>
-                    <span class="text-xs font-bold text-red-600 uppercase tracking-wider">Listening</span>
+                <!-- Active Listening Badge -->
+                <div id="listeningIndicator" class="hidden absolute top-4 right-4 items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-full border border-slate-200">
+                    <div class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></div>
+                    <span class="text-xs font-bold text-slate-600 uppercase tracking-wider">Listening</span>
                 </div>
 
+                <!-- iOS Safari Sleep Warning / Resume Button -->
+                <button id="resumeMicBtn" class="hidden absolute top-4 right-4 items-center gap-2 bg-amber-100 px-4 py-2 rounded-full border border-amber-300 shadow-sm cursor-pointer hover:bg-amber-200 transition-colors z-20">
+                    <i data-lucide="mic-off" class="w-4 h-4 text-amber-700"></i>
+                    <span class="text-xs font-bold text-amber-800 uppercase tracking-wider">Mic Paused - Tap to Resume</span>
+                </button>
+
                 <!-- Prompter Text Area -->
-                <div id="prompter" class="flex-1 overflow-y-auto prompter-scroll text-2xl md:text-3xl lg:text-4xl leading-relaxed font-medium mt-8 pb-4 text-slate-800">
+                <div id="prompter" class="flex-1 overflow-y-auto prompter-scroll text-2xl md:text-3xl lg:text-4xl leading-relaxed font-medium mt-10 pb-4 text-slate-800">
                     <span id="renderedCorrect"></span>
-                    <span id="renderedErrors" class="text-red-500 bg-red-50 px-2 py-0.5 rounded mx-1 hidden font-bold"></span>
-                    <span id="cursor" class="inline-block w-3 h-8 md:h-10 bg-blue-500 align-middle cursor-blink rounded-sm ml-1"></span>
+                    
+                    <!-- The new Hint span (only appears when Peek is clicked) -->
+                    <span id="hintSpan" class="hidden text-amber-600 bg-amber-50 px-2 py-0.5 rounded mx-1 font-bold"></span>
+                    
+                    <!-- The color-changing cursor -->
+                    <span id="cursor" class="inline-block w-3 h-8 md:h-10 cursor-normal align-middle cursor-blink rounded-sm ml-1"></span>
                 </div>
                 
                 <!-- Live Debug Feed Area -->
                 <div class="mt-4 border-t border-slate-100 pt-3">
                     <div class="flex items-center gap-1 text-slate-400 mb-1">
                         <i data-lucide="activity" class="w-3 h-3"></i>
-                        <span class="text-[10px] font-bold uppercase tracking-wider">Live STT Feed</span>
+                        <span class="text-[10px] font-bold uppercase tracking-wider">Live iPhone STT Feed</span>
                     </div>
                     <p id="debugTranscript" class="text-sm text-slate-500 italic h-6 truncate bg-slate-50 px-2 py-1 rounded border border-slate-100">Awaiting speech...</p>
                 </div>
@@ -148,9 +165,9 @@
         lucide.createIcons();
 
         // --- Local Storage Management ---
-        const STORAGE_KEY = 'pa_practice_scripts_v3';
+        const STORAGE_KEY = 'pa_practice_scripts_v5';
         const defaultScripts = [
-            { id: 'default-1', name: 'Welcome Onboard', content: 'Ladies and gentlemen, welcome onboard. Please ensure your seatbelt is securely fastened, your seat back and folding trays are in their full upright position.' },
+            { id: 'default-1', name: 'Welcome Onboard', content: "Ladies and gentlemen, we'd like to welcome you onboard. Please ensure your seatbelt is securely fastened, your seat back and folding trays are in their full upright position." },
             { id: 'default-2', name: 'Prepare for Departure', content: 'Flight attendants, prepare doors for departure and cross-check.' }
         ];
 
@@ -173,9 +190,12 @@
         const hintBtn = document.getElementById('hintBtn');
         const skipBtn = document.getElementById('skipBtn');
         const resetBtn = document.getElementById('resetBtn');
+        const resumeMicBtn = document.getElementById('resumeMicBtn');
         
         const renderedCorrect = document.getElementById('renderedCorrect');
-        const renderedErrors = document.getElementById('renderedErrors');
+        const hintSpan = document.getElementById('hintSpan');
+        const cursor = document.getElementById('cursor');
+        
         const prompterBox = document.getElementById('prompter');
         const progressText = document.getElementById('progressText');
         const listeningIndicator = document.getElementById('listeningIndicator');
@@ -187,7 +207,6 @@
         let targetWordsOriginal = [];
         let targetWordsCleaned = [];
         
-        // Rock-solid Speech State (Immune to duplicates)
         let previousSessionsText = '';
         let currentSessionFinal = '';
         let currentSessionInterim = '';
@@ -233,11 +252,10 @@
 
         scriptSelector.addEventListener('change', (e) => loadScriptIntoEditor(e.target.value));
 
-        // Centralized Save Function
         function saveCurrentScript() {
             const name = scriptNameInput.value.trim() || 'Untitled Script';
             const content = scriptInput.value.trim();
-            if (!content) return false; // Don't save empty scripts
+            if (!content) return false;
 
             if (currentScriptId === 'new') {
                 const newId = 'script_' + Date.now();
@@ -292,7 +310,51 @@
         }
 
         function cleanWord(word) {
-            return word.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?"']/g, "").trim();
+            return word.toLowerCase().replace(/[^a-z0-9']/g, "").trim();
+        }
+
+        // SMART HOMOPHONE MATCHER
+        function isMatch(spoken, target) {
+            if (spoken === target) return true;
+            
+            const sFlat = spoken.replace(/'/g, "");
+            const tFlat = target.replace(/'/g, "");
+            if (sFlat === tFlat) return true;
+
+            const aliases = {
+                "weed": ["we'd", "wed"],
+                "well": ["we'll", "will"],
+                "ill": ["i'll", "isle", "aisle"],
+                "isle": ["i'll", "aisle", "ill"],
+                "aisle": ["i'll", "isle", "ill"],
+                "your": ["you're", "youre"],
+                "youre": ["your", "you're"],
+                "there": ["their", "they're", "theyre"],
+                "their": ["there", "they're", "theyre"],
+                "its": ["it's", "it"],
+                "to": ["too", "two"],
+                "too": ["to", "two"],
+                "two": ["to", "too"],
+                "for": ["four"],
+                "our": ["hour", "are"],
+                "board": ["bored"],
+                "plane": ["plain"],
+                "whether": ["weather"],
+                "weather": ["whether"],
+                "right": ["write"],
+                "write": ["right"],
+                "one": ["1"], "1": ["one"],
+                "two": ["2"], "2": ["two"],
+                "three": ["3"], "3": ["three"],
+                "four": ["4"], "4": ["four"],
+                "five": ["5"], "5": ["five"],
+                "six": ["6"], "6": ["six"]
+            };
+
+            if (aliases[sFlat] && aliases[sFlat].includes(tFlat)) return true;
+            if (aliases[spoken] && aliases[spoken].includes(target)) return true;
+
+            return false;
         }
 
         function switchView(toPractice) {
@@ -311,28 +373,29 @@
         // --- Practice Mode Controls ---
         startBtn.addEventListener('click', () => {
             const rawText = scriptInput.value.trim();
-            if (!rawText) {
-                alert("Please enter a script or select one before starting.");
-                return;
-            }
+            if (!rawText) return;
 
-            // AUTO-SAVE to prevent lost data if they just typed and hit start
             saveCurrentScript();
 
             targetWordsOriginal = rawText.split(/\s+/);
             targetWordsCleaned = targetWordsOriginal.map(cleanWord);
             
-            // Reset state
             previousSessionsText = '';
             currentSessionFinal = '';
             currentSessionInterim = '';
             currentTargetIndex = 0;
             
             renderedCorrect.textContent = '';
-            renderedErrors.textContent = '';
-            renderedErrors.classList.add('hidden');
+            hintSpan.textContent = '';
+            hintSpan.classList.add('hidden');
+            
+            cursor.classList.add('cursor-normal');
+            cursor.classList.remove('cursor-error');
+            
             progressText.textContent = '0%';
             debugTranscript.textContent = "Awaiting speech...";
+            resumeMicBtn.classList.add('hidden');
+            resumeMicBtn.classList.remove('flex');
             
             switchView(true);
 
@@ -340,36 +403,49 @@
                 recognition.start();
                 isRecording = true;
                 listeningIndicator.style.display = 'flex';
-            } catch (error) {
-                console.error("Speech recognition error:", error);
-            }
+            } catch (error) {}
         });
 
         stopBtn.addEventListener('click', stopAndReset);
         resetBtn.addEventListener('click', stopAndReset);
 
+        resumeMicBtn.addEventListener('click', () => {
+            try {
+                recognition.start();
+                resumeMicBtn.classList.add('hidden');
+                resumeMicBtn.classList.remove('flex');
+                listeningIndicator.style.display = 'flex';
+            } catch(e) {}
+        });
+
         hintBtn.addEventListener('click', () => {
             if (currentTargetIndex < targetWordsOriginal.length) {
-                renderedErrors.textContent = `Hint: ${targetWordsOriginal[currentTargetIndex]}`;
-                renderedErrors.classList.remove('hidden', 'text-red-500', 'bg-red-50');
-                renderedErrors.classList.add('text-amber-600', 'bg-amber-100');
+                // Display hint natively without messing up the cursor logic
+                hintSpan.textContent = targetWordsOriginal[currentTargetIndex] + " ";
+                hintSpan.classList.remove('hidden');
                 
+                if (isRecording) { try { recognition.start(); resumeMicBtn.click(); } catch(e){} }
+
                 setTimeout(() => {
-                    // Force re-evaluation to restore default red state if error persists
-                    renderedErrors.classList.add('hidden', 'text-red-500', 'bg-red-50');
-                    renderedErrors.classList.remove('text-amber-600', 'bg-amber-100');
-                    let fullSpeech = previousSessionsText + ' ' + currentSessionFinal + ' ' + currentSessionInterim;
-                    evaluateSpeech(fullSpeech);
+                    hintSpan.classList.add('hidden');
                 }, 2000);
             }
         });
 
         skipBtn.addEventListener('click', () => {
             if (currentTargetIndex < targetWordsOriginal.length) {
-                // Forcibly inject the missing word into history so the matching algorithm advances
                 previousSessionsText += ' ' + targetWordsCleaned[currentTargetIndex];
                 let fullSpeech = previousSessionsText + ' ' + currentSessionFinal + ' ' + currentSessionInterim;
                 evaluateSpeech(fullSpeech);
+                
+                if (isRecording) { 
+                    try { 
+                        recognition.start(); 
+                        resumeMicBtn.classList.add('hidden');
+                        resumeMicBtn.classList.remove('flex');
+                        listeningIndicator.style.display = 'flex';
+                    } catch(e){} 
+                }
             }
         });
 
@@ -377,6 +453,7 @@
             isRecording = false;
             if (recognition) recognition.stop();
             listeningIndicator.style.display = 'none';
+            resumeMicBtn.classList.add('hidden');
             switchView(false);
         }
 
@@ -385,8 +462,6 @@
             currentSessionFinal = '';
             currentSessionInterim = '';
 
-            // We loop through from 0 to rebuild the current session string.
-            // This natively prevents the duplicate glitch seen in your screenshot.
             for (let i = 0; i < event.results.length; ++i) {
                 if (event.results[i].isFinal) {
                     currentSessionFinal += event.results[i][0].transcript + ' ';
@@ -397,8 +472,7 @@
 
             const fullSpeech = (previousSessionsText + ' ' + currentSessionFinal + ' ' + currentSessionInterim).trim();
             
-            // Update the live feed UI (show last ~60 chars)
-            let displaySpeech = fullSpeech.length > 60 ? "..." + fullSpeech.slice(-60) : fullSpeech;
+            let displaySpeech = fullSpeech.length > 50 ? "..." + fullSpeech.slice(-50) : fullSpeech;
             debugTranscript.textContent = displaySpeech || "Awaiting speech...";
 
             evaluateSpeech(fullSpeech);
@@ -408,26 +482,48 @@
             if (!fullSpeech) return;
 
             const spokenTokens = fullSpeech.split(/\s+/).map(cleanWord).filter(Boolean);
-            const rawTokens = fullSpeech.split(/\s+/).filter(Boolean);
 
             let tIdx = 0;
             let searchStart = 0;
 
             // Greedy Sliding Window Match
-            // Matches words sequentially and ignores all filler/garbage words in between
             while (tIdx < targetWordsCleaned.length) {
                 let foundTarget = false;
+                
                 for (let i = searchStart; i < spokenTokens.length; i++) {
-                    if (spokenTokens[i] === targetWordsCleaned[tIdx]) {
+                    
+                    // 1. Direct or Homophone Match
+                    if (isMatch(spokenTokens[i], targetWordsCleaned[tIdx])) {
                         tIdx++;
-                        searchStart = i + 1; // Move search window forward
+                        searchStart = i + 1;
                         foundTarget = true;
                         break;
                     }
+                    
+                    // 2. Compound Word STT hack (Target: "onboard", STT hears: "on" "board")
+                    if (i < spokenTokens.length - 1) {
+                        const combinedSpoken = spokenTokens[i] + spokenTokens[i+1];
+                        if (isMatch(combinedSpoken, targetWordsCleaned[tIdx])) {
+                            tIdx++;
+                            searchStart = i + 2; 
+                            foundTarget = true;
+                            break;
+                        }
+                    }
+
+                    // 3. Split Word STT hack (Target: "on" "board", STT hears: "onboard")
+                    if (tIdx < targetWordsCleaned.length - 1) {
+                        const combinedTarget = targetWordsCleaned[tIdx] + targetWordsCleaned[tIdx+1];
+                        if (isMatch(spokenTokens[i], combinedTarget)) {
+                            tIdx += 2; 
+                            searchStart = i + 1;
+                            foundTarget = true;
+                            break;
+                        }
+                    }
                 }
-                if (!foundTarget) {
-                    break; // Could not find the next target word in remaining speech
-                }
+                
+                if (!foundTarget) break; 
             }
 
             currentTargetIndex = tIdx;
@@ -435,52 +531,53 @@
             // Render correct text
             renderedCorrect.textContent = targetWordsOriginal.slice(0, tIdx).join(' ') + (tIdx > 0 ? ' ' : '');
 
-            // THE ONE-WORD FIX:
-            // If there are words spoken AFTER the last successfully matched word, 
-            // display ONLY the very first wrong word they said in red.
+            // THE RED CURSOR FIX:
+            // If the sliding window left any unmatched STT garbage behind (or you spoke an error),
+            // the cursor turns red. No hallucinated words are printed.
             if (searchStart < spokenTokens.length) {
-                renderedErrors.textContent = rawTokens[searchStart];
-                renderedErrors.classList.remove('hidden');
+                cursor.classList.remove('cursor-normal');
+                cursor.classList.add('cursor-error');
             } else {
-                renderedErrors.textContent = '';
-                renderedErrors.classList.add('hidden');
+                cursor.classList.add('cursor-normal');
+                cursor.classList.remove('cursor-error');
             }
 
-            // Auto-scroll
             prompterBox.scrollTop = prompterBox.scrollHeight;
 
-            // Progress Bar Math
             const percentage = Math.round((tIdx / targetWordsCleaned.length) * 100);
             progressText.textContent = `${percentage}%`;
 
-            // Check for completion
             if (tIdx >= targetWordsCleaned.length && targetWordsCleaned.length > 0) {
                 isRecording = false;
                 recognition.stop();
                 listeningIndicator.style.display = 'none';
+                resumeMicBtn.classList.add('hidden');
                 successOverlay.classList.remove('hidden');
             }
         }
 
         function handleSpeechError(event) {
-            if (event.error === 'no-speech') return; // Ignore silent pauses
-            console.error('Speech recognition error:', event.error);
+            if (event.error === 'no-speech') return; 
+            console.error('Speech error:', event.error);
         }
 
         function handleSpeechEnd() {
             if (isRecording) {
-                // When microphone cuts out (silence pause), lock in the final text 
-                // and clear current session before restarting the mic.
+                // Mic died. Lock in history.
                 previousSessionsText += ' ' + currentSessionFinal;
                 currentSessionFinal = '';
                 currentSessionInterim = '';
+                
                 try {
                     recognition.start();
-                } catch (e) {}
+                } catch (e) {
+                    listeningIndicator.style.display = 'none';
+                    resumeMicBtn.classList.remove('hidden');
+                    resumeMicBtn.classList.add('flex');
+                }
             }
         }
 
-        // Boot Application
         initStorageUI();
     </script>
 </body>
